@@ -17,9 +17,18 @@ self.addEventListener('message', async function (event) {
             parser = new DjiParser()
             await parser.processData(data)
         } else {
-            parser = new DataflashParser(true)
-            parser.processData(data, ['CMD', 'MSG', 'FILE', 'MODE', 'AHR2', 'ATT', 'GPS', 'POS',
-                'XKQ1', 'XKQ', 'NKQ1', 'NKQ2', 'XKQ2', 'PARM', 'MSG', 'STAT', 'EV', 'XKF4', 'FNCE'])
+            try {
+                parser = new DataflashParser(true)
+                parser.processData(data, ['CMD', 'MSG', 'FILE', 'MODE', 'AHR2', 'ATT', 'GPS', 'POS',
+                    'XKQ1', 'XKQ', 'NKQ1', 'NKQ2', 'XKQ2', 'PARM', 'MSG', 'STAT', 'EV', 'XKF4', 'FNCE'])
+            } catch (error) {
+                console.error('Error parsing dataflash log:', error)
+                self.postMessage({ 
+                    error: true, 
+                    errorMessage: error.message,
+                    errorStack: error.stack 
+                })
+            }
         }
 
     } else if (event.data.action === 'loadType') {

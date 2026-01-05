@@ -239,6 +239,12 @@ export default {
             }
         })
         worker.onmessage = (event) => {
+            if (event.data.error) {
+                console.error('Parser error:', event.data.errorMessage)
+                this.state.processStatus = 'ERROR: ' + event.data.errorMessage
+                this.$eventHub.$emit('parseError', event.data)
+                return
+            }
             if (event.data.percentage) {
                 this.state.processPercentage = event.data.percentage
             } else if (event.data.availableMessages) {
