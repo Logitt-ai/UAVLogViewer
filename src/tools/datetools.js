@@ -18,6 +18,9 @@ function leapSecondsTAI (year, month) {
 }
 
 export default function extractStartTime (msgs) {
+    if (!msgs || !msgs.time_boot_ms) {
+        return undefined
+    }
     for (const i in msgs.time_boot_ms) {
         if (msgs.GWk[i] > 1000) { // lousy validation
             const weeks = msgs.GWk[i]

@@ -1148,12 +1148,19 @@ export default {
                 }
             }
 
+            let prevPosition = null
             for (const pos of this.points.slice(first, last)) {
                 const position = Cartesian3.fromDegrees(
                     pos[0],
                     pos[1],
                     isBoat ? 0.1 : pos[2] + this.heightOffset
                 )
+
+                // Skip points too close to the previous one (Cesium requires > ~0.0125 m)
+                if (prevPosition && Cartesian3.distanceSquared(prevPosition, position) < 0.1) {
+                    continue
+                }
+                prevPosition = position
 
                 const newColor = this.getModeColor(pos[3])
 

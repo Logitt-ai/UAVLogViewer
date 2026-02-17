@@ -2,6 +2,7 @@
 // import MavlinkParser from 'mavlinkParser'
 const mavparser = require('./mavlinkParser')
 const DataflashParser = require('./JsDataflashParser/parser').default
+const TextDataflashParser = require('./JsDataflashParser/textParser').default
 const DjiParser = require('./djiParser').default
 
 let parser
@@ -18,7 +19,15 @@ self.addEventListener('message', async function (event) {
             await parser.processData(data)
         } else {
             try {
-                parser = new DataflashParser(true)
+                // Detect text-based DataFlash logs (start with "FMT,")
+                const header = new Uint8Array(data, 0, 4)
+                const isTextLog = header[0] === 0x46 && header[1] === 0x4D &&
+                                  header[2] === 0x54 && header[3] === 0x2C // "FMT,"
+                if (isTextLog) {
+                    parser = new TextDataflashParser()
+                } else {
+                    parser = new DataflashParser(true)
+                }
                 parser.processData(data, ['CMD', 'MSG', 'FILE', 'MODE', 'AHR2', 'ATT', 'GPS', 'POS',
                     'XKQ1', 'XKQ', 'NKQ1', 'NKQ2', 'XKQ2', 'PARM', 'MSG', 'STAT', 'EV', 'XKF4', 'FNCE'])
             } catch (error) {
