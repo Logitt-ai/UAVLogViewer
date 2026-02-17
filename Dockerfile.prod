@@ -1,0 +1,44 @@
+# Build stage
+FROM node:20 AS builder
+
+WORKDIR /app
+
+# Install git (needed for submodules)
+RUN apt-get update && apt-get install -y git
+
+# Copy package files first for better caching
+COPY package*.json ./
+
+# Install dependencies
+RUN npm install
+
+# Copy source code
+COPY . .
+
+# Initialize and update git submodules (JsDataflashParser)
+RUN git init && git submodule init && git submodule update
+
+# Build the application
+RUN npm run build
+
+# Production stage
+FROM nginx:alpine
+
+# Install gettext for envsubst
+RUN apk add --no-cache gettext
+
+# Copy built assets to nginx html directory
+COPY --from=builder /app/dist /usr/share/nginx/html
+
+# Copy nginx configuration template
+COPY nginx.conf /etc/nginx/templates/default.conf.template
+
+# Copy entrypoint script
+COPY docker-entrypoint.sh /docker-entrypoint.sh
+RUN chmod +x /docker-entrypoint.sh
+
+# Expose port (Cloud Run will set PORT env var)
+EXPOSE 8080
+
+# Use entrypoint script
+ENTRYPOINT ["/docker-entrypoint.sh"]

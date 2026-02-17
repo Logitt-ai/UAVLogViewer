@@ -18,6 +18,9 @@
                 <!-- Plot -->
                 <a :class="selected === 'plot' ? 'selected' : ''" @click="selected='plot'"
                    v-if="state.processDone"> <i class="fas fa-chart-line"></i>Plot</a>
+                <!-- Cloud -->
+                <a :class="selected === 'cloud' ? 'selected' : ''" @click="selected='cloud'">
+                    <i class="fas fa-cloud"></i>Cloud</a>
                 <!-- more -->
                 <a :class="selected ==='other' ? 'selected' : ''" @click="selected='other'" v-if="state.processDone">
                     <i class="fas fa-ellipsis-v"></i>
@@ -32,10 +35,13 @@
                     <plotSetup/>
                     <message-menu/>
                 </div>
-                <div v-if="selected==='home'">
+                <div v-show="selected==='home'">
                     <Dropzone/>
                     <span class="buildinfo">Commit {{state.commit}}</span>
                     <span class="buildinfo">Built {{state.buildDate}}</span>
+                </div>
+                <div v-if="selected==='cloud'">
+                    <SideBarGcsBrowser/>
                 </div>
                 <div v-if="selected==='other'">
                     <!-- PARAM/MESSAGES/RADIO -->
@@ -131,6 +137,7 @@
 /* eslint-disable */
 import Dropzone from './SideBarFileManager.vue'
 import MessageMenu from './SideBarMessageMenu.vue'
+import SideBarGcsBrowser from './SideBarGcsBrowser.vue'
 import {store} from './Globals.js'
 import PlotSetup from './PlotSetup.vue'
 
@@ -225,7 +232,7 @@ export default {
             this.downloadURL = URL.createObjectURL(this.blob)
         }
     },
-    components: {PlotSetup, MessageMenu, Dropzone}
+    components: {PlotSetup, MessageMenu, Dropzone, SideBarGcsBrowser}
 }
 </script>
 <style scoped>

@@ -11,9 +11,9 @@
             <a :href="'/uploaded/' + url" class="section" target="_blank"><i class="fas fa-download"></i> Download</a>
         </li>
         <div @click="browse" @dragover.prevent @drop="onDrop" id="drop_zone"
-        v-if="file==null && uploadpercentage===-1  && !sampleLoaded">
-            <p>Drop *.tlog or *.bin file here or click to browse</p>
-            <input @change="onChange" id="choosefile" style="opacity: 0;" type="file">
+        v-if="file==null && uploadpercentage===-1  && !sampleLoaded && filesQueue.length === 0">
+            <p>Drop *.tlog or *.bin file(s) here or click to browse</p>
+            <input @change="onChange" id="choosefile" style="opacity: 0;" type="file" multiple>
         </div>
         <!--<b-form-checkbox @change="uploadFile()" class="uploadCheckbox" v-if="file!=null && !uploadStarted"> Upload
         </b-form-checkbox>-->
@@ -52,15 +52,20 @@ export default {
             transferMessage: '',
             state: store,
             file: null,
-            uploadStarted: false
+            uploadStarted: false,
+            filesQueue: [],
+            processingQueue: false,
+            currentFileIndex: -1
         }
     },
     created () {
         this.$eventHub.$on('loadType', this.loadType)
         this.$eventHub.$on('trimFile', this.trimFile)
+        this.$eventHub.$on('load-gcs-file', this.onLoadGcsFile)
     },
     beforeDestroy () {
         this.$eventHub.$off('open-sample')
+        this.$eventHub.$off('load-gcs-file', this.onLoadGcsFile)
     },
     methods: {
         trimFile () {
@@ -116,28 +121,71 @@ export default {
 
             oReq.send()
         },
+        onLoadGcsFile ({ url, token }) {
+            const urlParts = url.split('/')
+            const encodedName = urlParts[urlParts.length - 1].split('?')[0]
+            this.state.file = decodeURIComponent(encodedName)
+
+            this.state.logType = url.indexOf('.tlog') > 0 ? 'tlog' : 'bin'
+            if (url.indexOf('.txt') > 0) {
+                this.state.logType = 'dji'
+            }
+
+            const oReq = new XMLHttpRequest()
+            console.log(`loading GCS file from ${url}`)
+            oReq.open('GET', url, true)
+            oReq.responseType = 'arraybuffer'
+            oReq.setRequestHeader('Authorization', `Bearer ${token}`)
+
+            oReq.onload = () => {
+                this.transferMessage = 'Download Done'
+                this.sampleLoaded = true
+                worker.postMessage({
+                    action: 'parse',
+                    file: oReq.response,
+                    isTlog: (url.indexOf('.tlog') > 0),
+                    isDji: (url.indexOf('.txt') > 0)
+                })
+            }
+            oReq.addEventListener('progress', (e) => {
+                if (e.lengthComputable) {
+                    this.uploadpercentage = 100 * e.loaded / e.total
+                }
+            }, false)
+            oReq.onerror = (error) => {
+                alert('Unable to fetch GCS file. Check CORS settings on the bucket.')
+                console.log(error)
+            }
+            oReq.send()
+        },
         onChange (ev) {
             const fileinput = document.getElementById('choosefile')
-            this.process(fileinput.files[0])
+            const files = Array.from(fileinput.files)
+            if (files.length > 0) {
+                this.processMultipleFiles(files)
+            }
         },
         onDrop (ev) {
             // Prevent default behavior (Prevent file from being opened)
             ev.preventDefault()
+            const files = []
             if (ev.dataTransfer.items) {
                 // Use DataTransferItemList interface to access the file(s)
                 for (let i = 0; i < ev.dataTransfer.items.length; i++) {
                     // If dropped items aren't files, reject them
                     if (ev.dataTransfer.items[i].kind === 'file') {
                         const file = ev.dataTransfer.items[i].getAsFile()
-                        this.process(file)
+                        files.push(file)
                     }
                 }
             } else {
                 // Use DataTransfer interface to access the file(s)
                 for (let i = 0; i < ev.dataTransfer.files.length; i++) {
-                    console.log('... file[' + i + '].name = ' + ev.dataTransfer.files[i].name)
-                    console.log(ev.dataTransfer.files[i])
+                    files.push(ev.dataTransfer.files[i])
                 }
+            }
+            if (files.length > 0) {
+                this.processMultipleFiles(files)
             }
         },
         loadType: function (type) {
@@ -146,10 +194,61 @@ export default {
                 type: type
             })
         },
+        processMultipleFiles: function (files) {
+            // Add all files to queue
+            this.filesQueue = files.map((file, index) => ({
+                file: file,
+                processed: false,
+                index: index
+            }))
+
+            // Start processing the first file
+            this.processNextFile()
+        },
+        processNextFile: function () {
+            if (this.processingQueue) {
+                return // Already processing
+            }
+
+            const nextFile = this.filesQueue.find(item => !item.processed)
+            if (!nextFile) {
+                this.processingQueue = false
+                this.filesQueue = []
+                // Reset file input to allow selecting files again
+                const fileinput = document.getElementById('choosefile')
+                if (fileinput) {
+                    fileinput.value = ''
+                }
+                return // All files processed
+            }
+
+            this.processingQueue = true
+            this.currentFileIndex = nextFile.index
+            this.process(nextFile.file)
+        },
+        onFileProcessingComplete: function () {
+            if (this.filesQueue.length === 0) {
+                return
+            }
+
+            const currentFile = this.filesQueue.find(item => item.index === this.currentFileIndex)
+            if (currentFile) {
+                currentFile.processed = true
+            }
+
+            this.processingQueue = false
+            // Process next file after a short delay
+            setTimeout(() => {
+                this.processNextFile()
+            }, 500)
+        },
         process: function (file) {
             this.state.file = file.name
-            this.state.processStatus = 'Pre-processing...'
-            this.state.processPercentage = 100
+            const queueInfo = this.filesQueue.length > 1
+                ? ` (${this.filesQueue.filter(f => f.processed).length + 1}/${this.filesQueue.length})`
+                : ''
+            this.state.processStatus = `Pre-processing ${file.name}${queueInfo}...`
+            this.state.processPercentage = 0
             this.file = file
             const reader = new FileReader()
             reader.onload = function (e) {
@@ -243,6 +342,10 @@ export default {
                 console.error('Parser error:', event.data.errorMessage)
                 this.state.processStatus = 'ERROR: ' + event.data.errorMessage
                 this.$eventHub.$emit('parseError', event.data)
+                // If we're processing multiple files, move to the next one even on error
+                if (this.filesQueue && this.filesQueue.length > 0) {
+                    this.onFileProcessingComplete()
+                }
                 return
             }
             if (event.data.percentage) {
@@ -256,6 +359,10 @@ export default {
                 this.$eventHub.$emit('messages')
             } else if (event.data.messagesDoneLoading) {
                 this.$eventHub.$emit('messagesDoneLoading')
+                // If we're processing multiple files, move to the next one
+                if (this.filesQueue && this.filesQueue.length > 0) {
+                    this.onFileProcessingComplete()
+                }
             } else if (event.data.messageType) {
                 this.state.messages[event.data.messageType] = event.data.messageList
                 this.$eventHub.$emit('messages')
