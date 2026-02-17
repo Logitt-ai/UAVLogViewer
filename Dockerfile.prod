@@ -3,20 +3,14 @@ FROM node:20 AS builder
 
 WORKDIR /app
 
-# Install git (needed for submodules)
-RUN apt-get update && apt-get install -y git
-
 # Copy package files first for better caching
 COPY package*.json ./
 
 # Install dependencies
 RUN npm install
 
-# Copy source code
+# Copy source code (includes submodule files from working tree)
 COPY . .
-
-# Initialize and update git submodules (JsDataflashParser)
-RUN git init && git submodule init && git submodule update
 
 # Build the application
 RUN npm run build
