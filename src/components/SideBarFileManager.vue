@@ -122,6 +122,7 @@ export default {
             oReq.send()
         },
         onLoadGcsFile ({ url, token }) {
+            this.$eventHub.$emit('fileLoadStarted')
             const urlParts = url.split('/')
             const encodedName = urlParts[urlParts.length - 1].split('?')[0]
             this.state.file = decodeURIComponent(encodedName)
@@ -243,6 +244,7 @@ export default {
             }, 500)
         },
         process: function (file) {
+            this.$eventHub.$emit('fileLoadStarted')
             this.state.file = file.name
             const queueInfo = this.filesQueue.length > 1
                 ? ` (${this.filesQueue.filter(f => f.processed).length + 1}/${this.filesQueue.length})`

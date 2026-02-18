@@ -12,6 +12,8 @@
             <input v-model="bucket" class="gcs-input" placeholder="logitt-aerosentinel" />
             <label class="gcs-label">OAuth Client ID</label>
             <input v-model="clientId" class="gcs-input" placeholder="xxxx.apps.googleusercontent.com" />
+            <label class="gcs-label">Default Prefix</label>
+            <input v-model="defaultPrefix" class="gcs-input" placeholder="uploads/" />
             <button class="gcs-btn" @click="saveSettings">Save</button>
         </div>
 
@@ -32,7 +34,16 @@
 
         <!-- Browser content (only when authenticated) -->
         <template v-if="authenticated">
-            <!-- Search -->
+            <!-- Path input bar -->
+            <div class="gcs-path-bar">
+                <span class="gcs-path-prefix-label">{{ defaultPrefix }}</span>
+                <input v-model="pathInput" class="gcs-path-input"
+                    placeholder="458/2026-01-28/00000001.BIN"
+                    @keydown.enter="onPathSubmit"
+                    @input="onPathFilter" />
+            </div>
+
+            <!-- Search (global) -->
             <div class="gcs-search">
                 <input v-model="search" class="gcs-input"
                     placeholder="Search all files in bucket..."
@@ -41,7 +52,7 @@
 
             <!-- Breadcrumb (hidden during search) -->
             <div v-if="!isSearching" class="gcs-breadcrumb">
-                <span class="gcs-crumb" @click="navigateTo('')">Root</span>
+                <span class="gcs-crumb" @click="navigateTo(defaultPrefix)">Root</span>
                 <template v-for="(seg, i) in breadcrumbs">
                     <span :key="'sep-'+i" class="gcs-sep">/</span>
                     <span :key="'crumb-'+i" class="gcs-crumb" @click="navigateTo(seg.prefix)">{{ seg.name }}</span>
@@ -82,18 +93,18 @@
 
                 <!-- Folder browsing -->
                 <template v-else>
-                    <li v-for="folder in folders" :key="folder" class="gcs-item gcs-folder"
+                    <li v-for="folder in filteredFolders" :key="folder" class="gcs-item gcs-folder"
                         @click="navigateTo(folder)">
                         <i class="fas fa-folder"></i>
                         <span class="gcs-item-name">{{ folderDisplayName(folder) }}</span>
                     </li>
-                    <li v-for="item in files" :key="item.name" class="gcs-item gcs-file"
+                    <li v-for="item in filteredFiles" :key="item.name" class="gcs-item gcs-file"
                         @click="loadFile(item)">
                         <i class="fas fa-file"></i>
                         <span class="gcs-item-name">{{ fileDisplayName(item.name) }}</span>
                         <span class="gcs-item-meta">{{ formatSize(item.size) }}</span>
                     </li>
-                    <li v-if="folders.length === 0 && files.length === 0" class="gcs-empty">
+                    <li v-if="filteredFolders.length === 0 && filteredFiles.length === 0" class="gcs-empty">
                         No files found
                     </li>
                 </template>
@@ -115,7 +126,7 @@
 <script>
 import {
     getGcsConfig, saveGcsConfig, listBlobs, listAllBlobs, getDownloadUrl,
-    setAccessToken, getAccessToken, isAuthenticated
+    setAccessToken, getAccessToken, isAuthenticated, clearStoredToken
 } from '../tools/gcsApi'
 
 export default {
@@ -125,15 +136,17 @@ export default {
         return {
             bucket: config.bucket,
             clientId: config.clientId,
+            defaultPrefix: config.defaultPrefix,
             authenticated: isAuthenticated(),
             showSettings: false,
-            prefix: '',
+            prefix: config.defaultPrefix,
             folders: [],
             files: [],
             nextPageToken: null,
             loading: false,
             error: null,
             search: '',
+            pathInput: '',
             tokenClient: null,
             // Search state
             isSearching: false,
@@ -149,10 +162,31 @@ export default {
         breadcrumbs () {
             if (!this.prefix) return []
             const parts = this.prefix.replace(/\/$/, '').split('/')
-            return parts.map((name, i) => ({
-                name,
-                prefix: parts.slice(0, i + 1).join('/') + '/'
-            }))
+            // Skip segments that are part of the default prefix
+            const defaultParts = this.defaultPrefix.replace(/\/$/, '').split('/').filter(Boolean)
+            const crumbParts = parts.slice(defaultParts.length)
+            let base = this.defaultPrefix
+            return crumbParts.map((name) => {
+                base = base + name + '/'
+                return { name, prefix: base }
+            })
+        },
+        filteredFolders () {
+            // Only filter on single-segment input (no slash = local filter, slash = path navigation)
+            if (!this.pathInput || this.pathInput.includes('/')) return this.folders
+            const q = this.pathInput.toLowerCase()
+            return this.folders.filter(f => {
+                const display = this.folderDisplayName(f).toLowerCase()
+                return display.includes(q) || f.toLowerCase().includes(q)
+            })
+        },
+        filteredFiles () {
+            if (!this.pathInput || this.pathInput.includes('/')) return this.files
+            const q = this.pathInput.toLowerCase()
+            return this.files.filter(f => {
+                const display = this.fileDisplayName(f.name).toLowerCase()
+                return display.includes(q) || f.name.toLowerCase().includes(q)
+            })
         },
         searchResults () {
             if (!this.search) return this.allItems
@@ -198,12 +232,45 @@ export default {
             }
         },
         saveSettings () {
-            saveGcsConfig(this.bucket, this.clientId)
+            saveGcsConfig(this.bucket, this.clientId, this.defaultPrefix)
             this.showSettings = false
             this.tokenClient = null
             this.authenticated = false
-            setAccessToken('')
+            clearStoredToken()
+            this.prefix = this.defaultPrefix
             this.initTokenClient()
+        },
+
+        // --- Path input ---
+        onPathSubmit () {
+            let raw = this.pathInput.trim()
+            if (!raw) return
+
+            // If the input already starts with the default prefix, strip it to avoid double-prepend
+            if (raw.startsWith(this.defaultPrefix)) {
+                raw = raw.slice(this.defaultPrefix.length)
+            }
+
+            const fullPath = this.defaultPrefix + raw
+            const isFile = /\.(bin|BIN|tlog|txt)$/i.test(raw)
+
+            if (isFile) {
+                // Direct file load
+                const url = getDownloadUrl(fullPath)
+                const token = getAccessToken()
+                this.$eventHub.$emit('load-gcs-file', { url, token })
+                this.$eventHub.$emit('set-selected', 'home')
+            } else {
+                // Navigate to folder
+                const folderPath = fullPath.endsWith('/') ? fullPath : fullPath + '/'
+                this.prefix = folderPath
+                this.pathInput = ''
+                this.fetchItems()
+            }
+        },
+        onPathFilter () {
+            // Live filtering is handled by the filteredFolders/filteredFiles computed props
+            // No additional action needed — just reactivity
         },
 
         // --- Folder browsing ---
@@ -242,6 +309,7 @@ export default {
         navigateTo (prefix) {
             this.prefix = prefix
             this.search = ''
+            this.pathInput = ''
             this.isSearching = false
             this.fetchItems()
         },
@@ -298,7 +366,7 @@ export default {
         handleError (e) {
             if (e.message.includes('401') || e.message.includes('403')) {
                 this.authenticated = false
-                setAccessToken('')
+                clearStoredToken()
                 this.error = 'Session expired. Please sign in again.'
             } else {
                 this.error = e.message
@@ -429,6 +497,41 @@ export default {
 .gcs-notice p {
     margin: 0;
     font-size: 12px;
+}
+
+.gcs-path-bar {
+    display: flex;
+    align-items: center;
+    margin-bottom: 6px;
+    background: rgba(0, 0, 0, 0.15);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.gcs-path-prefix-label {
+    padding: 4px 6px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.4);
+    white-space: nowrap;
+    flex-shrink: 0;
+    background: rgba(255, 255, 255, 0.05);
+    border-right: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.gcs-path-input {
+    flex: 1;
+    padding: 4px 8px;
+    background: transparent;
+    border: none;
+    color: #fff;
+    font-size: 12px;
+    outline: none;
+    min-width: 0;
+}
+
+.gcs-path-input::placeholder {
+    color: rgba(255, 255, 255, 0.3);
 }
 
 .gcs-breadcrumb {

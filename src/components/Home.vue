@@ -66,6 +66,7 @@ export default {
     name: 'Home',
     created () {
         this.$eventHub.$on('messagesDoneLoading', this.extractFlightData)
+        this.$eventHub.$on('fileLoadStarted', this.onFileLoadStarted)
         this.state.messages = {}
         this.state.timeAttitude = []
         this.state.timeAttitudeQ = []
@@ -74,14 +75,54 @@ export default {
     },
     beforeDestroy () {
         this.$eventHub.$off('messages')
+        this.$eventHub.$off('fileLoadStarted', this.onFileLoadStarted)
     },
     data () {
         return {
             state: store,
-            dataExtractor: null
+            dataExtractor: null,
+            postProcessTimer: null
         }
     },
     methods: {
+        onFileLoadStarted () {
+            this.resetState()
+            this.$eventHub.$emit('clearPlot')
+        },
+        resetState () {
+            this.state.messages = {}
+            this.state.trajectories = {}
+            this.state.currentTrajectory = []
+            this.state.timeTrajectory = {}
+            this.state.timeAttitude = {}
+            this.state.timeAttitudeQ = {}
+            this.state.flightModeChanges = []
+            this.state.events = []
+            this.state.mission = []
+            this.state.fences = []
+            this.state.textMessages = []
+            this.state.namedFloats = []
+            this.state.params = undefined
+            this.state.defaultParams = {}
+            this.state.metadata = null
+            this.state.processDone = false
+            this.state.processPercentage = -1
+            this.state.processStatus = 'Pre-processing...'
+            this.state.mapAvailable = false
+            this.state.showMap = false
+            this.state.plotOn = false
+            this.state.plotCache = {}
+            this.state.expressions = []
+            this.state.expressionErrors = []
+            this.state.attitudeSources = {}
+            this.state.attitudeSource = null
+            this.state.trajectorySources = []
+            this.state.vehicle = null
+            this.state.colors = []
+            this.state.cssColors = []
+            this.state.childPlots = []
+            this.dataExtractor = null
+        },
         extractFlightData () {
             if (this.dataExtractor === null) {
                 if (this.state.logType === 'tlog') {
@@ -196,8 +237,24 @@ export default {
 
             this.state.processStatus = 'Processed!'
             this.state.processDone = true
+
+            // Auto-plot CTUN.Alt if available (check messageTypes since messages are lazy-loaded)
+            const hasCTUN = this.state.messageTypes && 'CTUN' in this.state.messageTypes
+            if (hasCTUN) {
+                this.state.plotOn = true
+            }
+
+            // Cancel any previous timer (extractFlightData can fire multiple times)
+            clearTimeout(this.postProcessTimer)
+
             // Change to plot view after 2 seconds so the Processed status is readable
-            setTimeout(() => { this.$eventHub.$emit('set-selected', 'plot') }, 2000)
+            // Also add CTUN.Alt plot — use addPlots (idempotent) not togglePlot
+            this.postProcessTimer = setTimeout(() => {
+                this.$eventHub.$emit('set-selected', 'plot')
+                if (hasCTUN) {
+                    this.$eventHub.$emit('addPlots', [['CTUN.Alt']])
+                }
+            }, 2000)
 
             // Only set showMap to true if it is available and was previously unavailable
             if (!this.state.mapAvailable) {
