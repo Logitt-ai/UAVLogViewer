@@ -1,5 +1,14 @@
 <template>
     <div class="gcs-browser">
+        <!-- Profile selector -->
+        <div class="gcs-profile-selector">
+            <label class="gcs-label">Bucket Profile</label>
+            <select v-model="selectedProfile" class="gcs-select" @change="onProfileChange">
+                <option v-for="(preset, i) in presets" :key="i" :value="i">{{ preset.label }}</option>
+                <option :value="-1">Custom</option>
+            </select>
+        </div>
+
         <!-- Settings toggle -->
         <div class="gcs-settings-toggle" @click="showSettings = !showSettings">
             <i class="fas fa-cog"></i> Settings
@@ -126,14 +135,20 @@
 <script>
 import {
     getGcsConfig, saveGcsConfig, listBlobs, listAllBlobs, getDownloadUrl,
-    setAccessToken, getAccessToken, isAuthenticated, clearStoredToken
+    setAccessToken, getAccessToken, isAuthenticated, clearStoredToken,
+    GCS_PRESETS
 } from '../tools/gcsApi'
 
 export default {
     name: 'SideBarGcsBrowser',
     data () {
         const config = getGcsConfig()
+        const matchIndex = GCS_PRESETS.findIndex(
+            p => p.bucket === config.bucket && p.defaultPrefix === config.defaultPrefix
+        )
         return {
+            presets: GCS_PRESETS,
+            selectedProfile: matchIndex >= 0 ? matchIndex : -1,
             bucket: config.bucket,
             clientId: config.clientId,
             defaultPrefix: config.defaultPrefix,
@@ -234,11 +249,31 @@ export default {
         saveSettings () {
             saveGcsConfig(this.bucket, this.clientId, this.defaultPrefix)
             this.showSettings = false
+            // Re-detect if the saved config matches a preset
+            const matchIndex = GCS_PRESETS.findIndex(
+                p => p.bucket === this.bucket && p.defaultPrefix === this.defaultPrefix
+            )
+            this.selectedProfile = matchIndex >= 0 ? matchIndex : -1
             this.tokenClient = null
             this.authenticated = false
             clearStoredToken()
             this.prefix = this.defaultPrefix
             this.initTokenClient()
+        },
+        onProfileChange () {
+            const idx = this.selectedProfile
+            if (idx < 0) return // "Custom" — just keep current values
+            const preset = this.presets[idx]
+            this.bucket = preset.bucket
+            this.defaultPrefix = preset.defaultPrefix
+            this.prefix = preset.defaultPrefix
+            this.pathInput = ''
+            this.search = ''
+            this.isSearching = false
+            saveGcsConfig(this.bucket, this.clientId, this.defaultPrefix)
+            if (this.authenticated) {
+                this.fetchItems()
+            }
         },
 
         // --- Path input ---
@@ -401,6 +436,27 @@ export default {
 .gcs-browser {
     padding: 8px 12px;
     font-size: 13px;
+}
+
+.gcs-profile-selector {
+    margin-bottom: 8px;
+}
+
+.gcs-select {
+    width: 100%;
+    padding: 5px 8px;
+    background: rgba(47, 60, 83, 0.8);
+    border: 1px solid rgba(91, 100, 117, 0.76);
+    border-radius: 3px;
+    color: #fff;
+    font-size: 12px;
+    cursor: pointer;
+    margin-top: 2px;
+}
+
+.gcs-select option {
+    background: #2a3448;
+    color: #fff;
 }
 
 .gcs-settings-toggle {

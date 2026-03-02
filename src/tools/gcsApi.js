@@ -2,6 +2,12 @@ const GCS_API_BASE = 'https://storage.googleapis.com/storage/v1'
 const DEFAULT_CLIENT_ID =
     '659896067837-89l38kdhdeefnbvk45ieu074vjj9ir89.apps.googleusercontent.com'
 
+export const GCS_PRESETS = [
+    { label: 'Aerosentinel V2', bucket: 'logitt-aerosentinel', defaultPrefix: 'Uploads/' },
+    { label: 'Aerosentinel V3', bucket: 'logitt-aerosentinel-uploads', defaultPrefix: 'uploads/' },
+    { label: '51', bucket: 'logitt-51', defaultPrefix: 'Uploads/' }
+]
+
 // Access token kept in memory, with localStorage fallback for persistence
 let accessToken = ''
 
