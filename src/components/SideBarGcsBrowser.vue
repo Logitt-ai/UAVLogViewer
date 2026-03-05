@@ -287,7 +287,7 @@ export default {
             }
 
             const fullPath = this.defaultPrefix + raw
-            const isFile = /\.(bin|BIN|tlog|txt)$/i.test(raw)
+            const isFile = /\.(bin|BIN|tlog|txt|log)$/i.test(raw)
 
             if (isFile) {
                 // Direct file load
