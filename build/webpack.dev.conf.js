@@ -14,8 +14,14 @@ const portfinder = require('portfinder')
 const { VueLoaderPlugin }  = require('vue-loader')
 const cesiumSource =  'node_modules/cesium/Source'
 const cesiumWorkers = '../Build/Cesium/Workers'
-const GitRevisionPlugin = require('git-revision-webpack-plugin')
-const gitRevisionPlugin = new GitRevisionPlugin()
+let gitCommitHash = 'unknown'
+try {
+    const GitRevisionPlugin = require('git-revision-webpack-plugin')
+    const gitRevisionPlugin = new GitRevisionPlugin()
+    gitCommitHash = gitRevisionPlugin.commithash()
+} catch (e) {
+    // No git available (e.g. airgapped Docker build)
+}
 const ESLintPlugin = require('eslint-webpack-plugin');
 
 
@@ -60,7 +66,7 @@ const devWebpackConfig = merge(baseWebpackConfig, {
     new ESLintPlugin({fix: true}),
     new webpack.DefinePlugin({
       'process.env': require('../config/dev.env'),
-      '_COMMIT_': JSON.stringify(gitRevisionPlugin.commithash()),
+      '_COMMIT_': JSON.stringify(gitCommitHash),
       '_BUILDDATE_': JSON.stringify((new Date().toString()))
     }),
     new webpack.HotModuleReplacementPlugin(),

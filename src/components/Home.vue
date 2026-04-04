@@ -42,7 +42,6 @@
 </template>
 
 <script>
-import isOnline from 'is-online'
 import Plotly from '@/components/Plotly.vue'
 import CesiumViewer from '@/components/CesiumViewer.vue'
 import Sidebar from '@/components/Sidebar.vue'
@@ -70,7 +69,9 @@ export default {
         this.state.timeAttitude = []
         this.state.timeAttitudeQ = []
         this.state.currentTrajectory = []
-        isOnline().then(a => { this.state.isOnline = a })
+        const hasNetwork = typeof navigator !== 'undefined' ? navigator.onLine : false
+        const hasCesiumToken = !!(process.env.VUE_APP_CESIUM_TOKEN)
+        this.state.isOnline = hasNetwork && hasCesiumToken
     },
     beforeDestroy () {
         this.$eventHub.$off('messages')

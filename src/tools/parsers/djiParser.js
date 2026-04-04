@@ -218,12 +218,18 @@ class DjiParser {
       console.warn("DjiParser.loadType() is not implemented")
     }
 
-    async processData(data) { 
+    async processData(data) {
       const parser = new DJILog(new Uint8Array(data));
-      const keychains = await parser.fetchKeychains(
-        "f05e96fa44f3f36eb9962948bac0f77",
-        "//proxy.galvanicloop.com/https://dev.dji.com/openapi/v1/flight-records/keychains"
-      );
+      let keychains;
+      try {
+        keychains = await parser.fetchKeychains(
+          "f05e96fa44f3f36eb9962948bac0f77",
+          "//proxy.galvanicloop.com/https://dev.dji.com/openapi/v1/flight-records/keychains"
+        );
+      } catch (e) {
+        console.warn('DJI keychain fetch failed (offline?), parsing without keychains:', e)
+        keychains = null;
+      }
       const frames = parser.frames(keychains)
       const startTime = new Date(frames[0].custom.dateTime).getTime()
       self.postMessage({ metadata: {startTime: new Date(frames[0].custom.dateTime).getTime()}})

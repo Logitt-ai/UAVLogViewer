@@ -12,7 +12,13 @@ export default {
 
 <style>
 
-@import url('https://fonts.googleapis.com/css?family=Nunito+Sans&display=swap');
+@font-face {
+    font-family: 'Nunito Sans';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url('./assets/fonts/NunitoSans-Regular.ttf') format('truetype');
+}
 
  #app {
     font-family: 'Nunito Sans', sans-serif;

@@ -22,7 +22,9 @@ export const modeMappingApm = {
     21: 'QRTL',
     22: 'QAUTOTUNE',
     23: 'QACRO',
-    24: 'THERMAL'
+    24: 'THERMAL',
+    25: 'LOITER_ALT_QLAND',
+    26: 'AUTOLAND'
 }
 export const modeMappingAcm = {
     0: 'STABILIZE',
@@ -48,7 +50,9 @@ export const modeMappingAcm = {
     23: 'FOLLOW',
     24: 'ZIGZAG',
     25: 'SYSTEMID',
-    26: 'AUTOROTATE'
+    26: 'AUTOROTATE',
+    27: 'AUTO_RTL',
+    28: 'TURTLE'
 }
 export const modeMappingRover = {
     0: 'MANUAL',
@@ -84,5 +88,6 @@ export const modeMappingSub = {
     9: 'SURFACE',
     16: 'POSHOLD',
     19: 'MANUAL',
-    20: 'MOTOR_DETECT'
+    20: 'MOTOR_DETECT',
+    21: 'SURFTRAK'
 }

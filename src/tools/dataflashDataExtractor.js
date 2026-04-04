@@ -136,8 +136,14 @@ export class DataflashDataExtractor {
         let modes = []
         if ('MODE' in messages) {
             const msgs = messages.MODE
+            if (msgs.asText[0] === undefined) {
+                msgs.asText[0] = 'Unknown'
+            }
             modes = [[msgs.time_boot_ms[0], msgs.asText[0]]]
             for (const i in msgs.time_boot_ms) {
+                if (msgs.asText[i] === undefined) {
+                    msgs.asText[i] = 'Unknown'
+                }
                 if (i !== 0 && (msgs.asText[i] !== modes[modes.length - 1][1]) && msgs.asText[i] !== null) {
                     modes.push([msgs.time_boot_ms[i], msgs.asText[i]])
                 }

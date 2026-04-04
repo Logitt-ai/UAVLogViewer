@@ -16,8 +16,14 @@ const cesiumWorkers = 'node_modules/cesium/Build/Cesium/Workers'
 const TerserPlugin = require('terser-webpack-plugin')
 const { VueLoaderPlugin }  = require('vue-loader')
 const CompressionPlugin = require('compression-webpack-plugin');
-const GitRevisionPlugin = require('git-revision-webpack-plugin')
-const gitRevisionPlugin = new GitRevisionPlugin()
+let gitCommitHash = 'unknown'
+try {
+    const GitRevisionPlugin = require('git-revision-webpack-plugin')
+    const gitRevisionPlugin = new GitRevisionPlugin()
+    gitCommitHash = gitRevisionPlugin.commithash()
+} catch (e) {
+    // No git available (e.g. airgapped Docker build)
+}
 
 const env = process.env.NODE_ENV === 'testing'
   ? require('../config/test.env')
@@ -49,7 +55,7 @@ const webpackConfig = merge(baseWebpackConfig, {
     new webpack.DefinePlugin({
       // Define relative base path in cesium for loading assets
       CESIUM_BASE_URL: JSON.stringify(''),
-      '_COMMIT_': JSON.stringify(gitRevisionPlugin.commithash()),
+      '_COMMIT_': JSON.stringify(gitCommitHash),
       '_BUILDDATE_': JSON.stringify((new Date().toString()))
     }),
     // http://vuejs.github.io/vue-loader/en/workflow/production.html

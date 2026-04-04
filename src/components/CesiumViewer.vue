@@ -141,9 +141,14 @@ export default {
         async asyncSetup () {
             if (this.viewer == null) {
                 if (this.state.isOnline) {
-                    this.viewer = this.createViewer(true)
-                    if (this.state.vehicle !== 'boat') {
-                        this.viewer.terrainProvider = await createWorldTerrainAsync()
+                    try {
+                        this.viewer = this.createViewer(true)
+                        if (this.state.vehicle !== 'boat') {
+                            this.viewer.terrainProvider = await createWorldTerrainAsync()
+                        }
+                    } catch (e) {
+                        console.warn('Online viewer setup failed, falling back to offline:', e)
+                        this.viewer = this.createViewer(false)
                     }
                 } else {
                     this.viewer = this.createViewer(false)
@@ -1148,12 +1153,19 @@ export default {
                 }
             }
 
+            let prevPosition = null
             for (const pos of this.points.slice(first, last)) {
                 const position = Cartesian3.fromDegrees(
                     pos[0],
                     pos[1],
                     isBoat ? 0.1 : pos[2] + this.heightOffset
                 )
+
+                // Skip points too close to the previous one (Cesium requires > ~0.0125 m)
+                if (prevPosition && Cartesian3.distanceSquared(prevPosition, position) < 0.1) {
+                    continue
+                }
+                prevPosition = position
 
                 const newColor = this.getModeColor(pos[3])
 

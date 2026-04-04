@@ -71,11 +71,11 @@ function getModeString (mavtype, cmode, basemode) {
         }
         return 'Unknown'
     }
-    try {
-        return map[cmode]
-    } catch {
-
+    const name = map[cmode]
+    if (name === undefined) {
+        return 'Unknown (' + cmode + ')'
     }
+    return name
 }
 
 let instance

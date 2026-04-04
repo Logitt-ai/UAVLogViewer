@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@babel/register": "^7.22.5",
+    "@fortawesome/fontawesome-free": "^5.15.4",
     "@fortawesome/free-solid-svg-icons": "^6.4.0",
     "@fortawesome/vue-fontawesome": "^2.0.10",
     "assert": "^2.0.0",
