@@ -238,8 +238,9 @@ export default {
             this.state.processStatus = 'Processed!'
             this.state.processDone = true
 
-            // Auto-plot CTUN.Alt if available (check messageTypes since messages are lazy-loaded)
-            const hasCTUN = this.state.messageTypes && 'CTUN' in this.state.messageTypes
+            // Auto-plot CTUN.Alt if the log has actual CTUN data
+            const ctun = this.state.messages?.CTUN
+            const hasCTUN = ctun && ctun.time_boot_ms?.length > 0
             if (hasCTUN) {
                 this.state.plotOn = true
             }

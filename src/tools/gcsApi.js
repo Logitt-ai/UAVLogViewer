@@ -5,7 +5,9 @@ const DEFAULT_CLIENT_ID =
 export const GCS_PRESETS = [
     { label: 'Aerosentinel V2', bucket: 'logitt-aerosentinel', defaultPrefix: 'Uploads/' },
     { label: 'Aerosentinel V3', bucket: 'logitt-aerosentinel-uploads', defaultPrefix: 'uploads/' },
-    { label: '51', bucket: 'logitt-51', defaultPrefix: 'Uploads/' }
+    { label: '51', bucket: 'logitt-51', defaultPrefix: 'Uploads/' },
+    { label: 'Kela', bucket: 'logitt-kela', defaultPrefix: 'Uploads/' },
+    { label: 'Quadpole', bucket: 'logitt-quad', defaultPrefix: 'Uploads/' }
 ]
 
 // Access token kept in memory, with localStorage fallback for persistence
