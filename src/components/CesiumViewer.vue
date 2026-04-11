@@ -138,12 +138,26 @@ export default {
         this.asyncSetup()
     },
     methods: {
+        withTimeout (promise, ms, label) {
+            return Promise.race([
+                promise,
+                new Promise((resolve, reject) =>
+                    setTimeout(() => reject(new Error(`${label} timeout`)), ms))
+            ])
+        },
         async asyncSetup () {
             if (this.viewer == null) {
                 if (this.state.isOnline) {
                     this.viewer = this.createViewer(true)
                     if (this.state.vehicle !== 'boat') {
-                        this.viewer.terrainProvider = await createWorldTerrainAsync()
+                        try {
+                            this.viewer.terrainProvider = await this.withTimeout(
+                                createWorldTerrainAsync(), 8000, 'createWorldTerrainAsync'
+                            )
+                        } catch (e) {
+                            console.warn('Cesium World Terrain unavailable, continuing without terrain:', e)
+                            // Leave default ellipsoid terrain in place — viewer still works
+                        }
                     }
                 } else {
                     this.viewer = this.createViewer(false)
@@ -228,8 +242,16 @@ export default {
             }
 
             if (this.state.vehicle !== 'boat' && this.state.isOnline) {
-                const promise = sampleTerrainMostDetailed(this.viewer.terrainProvider, this.correctedTrajectory)
-                promise.then(async (result) => { await this.setup2(result) })
+                this.withTimeout(
+                    sampleTerrainMostDetailed(this.viewer.terrainProvider, this.correctedTrajectory),
+                    10000,
+                    'sampleTerrainMostDetailed'
+                )
+                    .then(async (result) => { await this.setup2(result) })
+                    .catch((e) => {
+                        console.warn('Terrain sampling failed, falling back to GPS altitude:', e)
+                        this.setup2(this.correctedTrajectory)
+                    })
             } else {
                 this.setup2(this.correctedTrajectory)
             }
