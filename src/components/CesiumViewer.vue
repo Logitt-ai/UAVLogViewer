@@ -645,24 +645,34 @@ export default {
         //     this.viewer.timeline.zoomTo(this.msToCesiumTime(event[0]), this.msToCesiumTime(event[1]))
         // },
         updateTimelineColors () {
+            if (!this.viewer || !this.state.flightModeChanges || this.state.flightModeChanges.length === 0) {
+                return
+            }
+            const timeline = document.getElementsByClassName('cesium-timeline-bar')[0]
+            if (!timeline) return
+
             const start = this.cesiumTimeToMs(this.viewer.timeline._startJulian)
             const end = this.cesiumTimeToMs(this.viewer.timeline._endJulian)
 
-            const timeline = document.getElementsByClassName('cesium-timeline-bar')[0]
             let colors = []
             let previousColor = null
             for (const change of this.state.flightModeChanges) {
                 if (change[0] < start || previousColor === null) {
-                    previousColor = this.getModeColor(change[0])
+                    const c = this.getModeColor(change[0])
+                    if (!c) continue
+                    previousColor = c
                     colors = [[0, previousColor]]
                 }
                 if ((change[0] > start) && change[0] < end) {
+                    const c = this.getModeColor(change[0])
+                    if (!c) continue
                     const percentage = (change[0] - start) * 100 / (end - start)
                     colors.push([percentage - 0.001, previousColor])
-                    colors.push([percentage, this.getModeColor(change[0])])
-                    previousColor = this.getModeColor(change[0])
+                    colors.push([percentage, c])
+                    previousColor = c
                 }
             }
+            if (previousColor === null) return
             colors.push([100, previousColor])
 
             let string = 'linear-gradient(to right'

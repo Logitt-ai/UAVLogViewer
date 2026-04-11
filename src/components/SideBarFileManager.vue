@@ -106,7 +106,7 @@ export default {
                     file: arrayBuffer,
                     isTlog: (url.indexOf('.tlog') > 0),
                     isDji: (url.indexOf('.txt') > 0)
-                })
+                }, [arrayBuffer])
             }
             oReq.addEventListener('progress', (e) => {
                 if (e.lengthComputable) {
@@ -139,14 +139,15 @@ export default {
             oReq.setRequestHeader('Authorization', `Bearer ${token}`)
 
             oReq.onload = () => {
+                const arrayBuffer = oReq.response
                 this.transferMessage = 'Download Done'
                 this.sampleLoaded = true
                 worker.postMessage({
                     action: 'parse',
-                    file: oReq.response,
+                    file: arrayBuffer,
                     isTlog: (url.indexOf('.tlog') > 0),
                     isDji: (url.indexOf('.txt') > 0)
-                })
+                }, [arrayBuffer])
             }
             oReq.addEventListener('progress', (e) => {
                 if (e.lengthComputable) {
@@ -260,7 +261,7 @@ export default {
                     file: data,
                     isTlog: (file.name.endsWith('tlog')),
                     isDji: (file.name.endsWith('txt'))
-                })
+                }, [data])
             }
             this.state.logType = file.name.endsWith('tlog') ? 'tlog' : 'bin'
             if (file.name.endsWith('.txt')) {

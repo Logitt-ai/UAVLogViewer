@@ -6,7 +6,16 @@ export default class ColorCoderMode {
         this.state = state
     }
 
+    ensureSetOfModes () {
+        // Invalidate cache when flightModeChanges reference changes (new file loaded)
+        if (this.cachedModeChanges !== this.state.flightModeChanges) {
+            this.setOfModes = this.calculateSetOfModes()
+            this.cachedModeChanges = this.state.flightModeChanges
+        }
+    }
+
     getLegend () {
+        this.ensureSetOfModes()
         const legend = []
         for (const mode of this.setOfModes) {
             legend.push({
@@ -18,9 +27,7 @@ export default class ColorCoderMode {
     }
 
     getColor (time) {
-        if (this.setOfModes === undefined) {
-            this.setOfModes = this.calculateSetOfModes()
-        }
+        this.ensureSetOfModes()
         return this.state.colors[this.setOfModes.indexOf(this.getMode(time))]
     }
 

@@ -238,9 +238,12 @@ export default {
             this.state.processStatus = 'Processed!'
             this.state.processDone = true
 
-            // Auto-plot CTUN.Alt if the log has actual CTUN data
+            // Auto-plot CTUN.Alt only if the log has CTUN data AND the 'Alt' field exists
+            // (some ArduPilot variants like QuadPlane use different CTUN field names)
             const ctun = this.state.messages?.CTUN
-            const hasCTUN = ctun && ctun.time_boot_ms?.length > 0
+            const ctunType = this.state.messageTypes?.CTUN
+            const hasCTUN = ctun && ctun.time_boot_ms?.length > 0 &&
+                ctunType?.expressions?.includes('Alt')
             if (hasCTUN) {
                 this.state.plotOn = true
             }
