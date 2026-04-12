@@ -714,7 +714,9 @@ export default {
 
             const start = this.cesiumTimeToMs(event.startJulian)
             const end = this.cesiumTimeToMs(event.endJulian)
+            this._syncingTimeline = true
             this.state.timeRange = [start, end]
+            this._syncingTimeline = false
             this.updateTimelineColors()
 
             if (this.trajectoryUpdateTimeout !== null) {
@@ -1533,6 +1535,8 @@ export default {
             this.viewer.scene.requestRender()
         },
         timeRange (range) {
+            // Skip if this change originated from onTimelineZoom to prevent infinite loop
+            if (this._syncingTimeline) return
             try {
                 if (range[1] > range[0]) {
                     const cesiumStart = this.msToCesiumTime(range[0]).secondsOfDay
