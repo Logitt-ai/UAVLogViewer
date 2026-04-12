@@ -736,7 +736,7 @@ export default {
             const end = this.cesiumTimeToMs(event.endJulian)
             this._syncingTimeline = true
             this.state.timeRange = [start, end]
-            this._syncingTimeline = false
+            this.$nextTick(() => { this._syncingTimeline = false })
             this.updateTimelineColors()
 
             if (this.trajectoryUpdateTimeout !== null) {
