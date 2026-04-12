@@ -91,6 +91,9 @@ Ion.defaultAccessToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI2ZWM1Y
 const colorCoderMode = new ColorCoderMode(store)
 const colorCoderRange = new ColorCoderRange(store)
 
+// Module-level flag to break the onTimelineZoom ↔ timeRange watcher loop
+let syncingTimeline = false
+
 function getMinTime (data) {
     // returns the minimum time in the array. Used to define the time range
     return data.reduce((min, p) => p[3] < min ? p[3] : min, data[0][3])
@@ -734,9 +737,9 @@ export default {
 
             const start = this.cesiumTimeToMs(event.startJulian)
             const end = this.cesiumTimeToMs(event.endJulian)
-            this._syncingTimeline = true
+            syncingTimeline = true
             this.state.timeRange = [start, end]
-            this.$nextTick(() => { this._syncingTimeline = false })
+            this.$nextTick(() => { syncingTimeline = false })
             this.updateTimelineColors()
 
             if (this.trajectoryUpdateTimeout !== null) {
@@ -1555,9 +1558,9 @@ export default {
             this.viewer.scene.requestRender()
         },
         timeRange (range) {
-            console.log('[DEBUG] timeRange watcher: fired, _syncingTimeline=', this._syncingTimeline)
+            console.log('[DEBUG] timeRange watcher: fired, syncingTimeline=', syncingTimeline)
             // Skip if this change originated from onTimelineZoom to prevent infinite loop
-            if (this._syncingTimeline) {
+            if (syncingTimeline) {
                 console.log('[DEBUG] timeRange watcher: skipping (syncing)')
                 return
             }
