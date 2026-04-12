@@ -149,25 +149,19 @@ export default {
             ])
         },
         async asyncSetup () {
-            console.log('[DEBUG] asyncSetup: start, isOnline=', this.state.isOnline, 'vehicle=', this.state.vehicle)
             if (this.viewer == null) {
                 if (this.state.isOnline) {
-                    console.log('[DEBUG] asyncSetup: creating online viewer')
                     this.viewer = this.createViewer(true)
-                    console.log('[DEBUG] asyncSetup: viewer created')
                     if (this.state.vehicle !== 'boat') {
                         try {
-                            console.log('[DEBUG] asyncSetup: requesting terrain provider...')
                             this.viewer.terrainProvider = await this.withTimeout(
                                 createWorldTerrainAsync(), 8000, 'createWorldTerrainAsync'
                             )
-                            console.log('[DEBUG] asyncSetup: terrain provider ready')
                         } catch (e) {
-                            console.warn('[DEBUG] asyncSetup: terrain provider FAILED:', e)
+                            console.warn('Cesium World Terrain unavailable, continuing without terrain:', e)
                         }
                     }
                 } else {
-                    console.log('[DEBUG] asyncSetup: creating offline viewer')
                     this.viewer = this.createViewer(false)
                 }
                 this.viewer.scene.debugShowFramesPerSecond = true
@@ -248,28 +242,21 @@ export default {
             for (const pos of this.state.currentTrajectory) {
                 this.correctedTrajectory.push(Cartographic.fromDegrees(pos[0], pos[1], pos[2]))
             }
-            console.log('[DEBUG] trajectory: correctedTrajectory length=', this.correctedTrajectory.length)
 
             if (this.state.vehicle !== 'boat' && this.state.isOnline) {
-                console.log('[DEBUG] trajectory: starting sampleTerrainMostDetailed with 10s timeout...')
                 this.withTimeout(
                     sampleTerrainMostDetailed(this.viewer.terrainProvider, this.correctedTrajectory),
                     10000,
                     'sampleTerrainMostDetailed'
                 )
-                    .then(async (result) => {
-                        console.log('[DEBUG] trajectory: terrain sampling succeeded, calling setup2')
-                        await this.setup2(result)
-                    })
+                    .then(async (result) => { await this.setup2(result) })
                     .catch((e) => {
-                        console.warn('[DEBUG] trajectory: terrain sampling FAILED, falling back to GPS:', e)
+                        console.warn('Terrain sampling failed, falling back to GPS altitude:', e)
                         this.setup2(this.correctedTrajectory)
                     })
             } else {
-                console.log('[DEBUG] trajectory: offline path, calling setup2 directly')
                 this.setup2(this.correctedTrajectory)
             }
-            console.log('[DEBUG] asyncSetup: complete (terrain sampling is async)')
         },
         updateShader () {
             // eslint-disable-next-line camelcase
@@ -406,22 +393,15 @@ export default {
             return imageryProviders
         },
         async setup2 (updatedPositions) {
-            console.log('[DEBUG] setup2: start, positions length=', updatedPositions?.length)
             this.state.trajectorySource = this.state.trajectorySources[0]
             this.loadTrajectory(this.state.trajectorySource)
-            console.log('[DEBUG] setup2: loadTrajectory done')
             this.state.heightOffset = 0
             this.state.heightOffset = updatedPositions[0].height
             this.processTrajectory(this.state.currentTrajectory)
-            console.log('[DEBUG] setup2: processTrajectory done')
             this.addModel()
-            console.log('[DEBUG] setup2: addModel done')
             this.updateAndPlotTrajectory()
-            console.log('[DEBUG] setup2: updateAndPlotTrajectory done')
             await this.plotMission(this.state.mission)
-            console.log('[DEBUG] setup2: plotMission done')
             this.plotFences(this.state.fences)
-            console.log('[DEBUG] setup2: plotFences done')
             document.addEventListener('setzoom', this.onTimelineZoom)
             this.$eventHub.$on('rangeChanged', this.onRangeChanged)
             /*            if (this.$route.query.hasOwnProperty('cam')) {
@@ -457,7 +437,6 @@ export default {
             setTimeout(() => {
                 this.viewer.flyTo(this.viewer.entities)
             }, 1000)
-            console.log('[DEBUG] setup2: complete')
         },
         async waitForMessages (messages) {
             for (const message of messages) {
@@ -687,9 +666,7 @@ export default {
         //     this.viewer.timeline.zoomTo(this.msToCesiumTime(event[0]), this.msToCesiumTime(event[1]))
         // },
         updateTimelineColors () {
-            console.log('[DEBUG] updateTimelineColors: start')
             if (!this.viewer || !this.state.flightModeChanges || this.state.flightModeChanges.length === 0) {
-                console.log('[DEBUG] updateTimelineColors: early return (missing prerequisites)')
                 return
             }
             const timeline = document.getElementsByClassName('cesium-timeline-bar')[0]
@@ -731,7 +708,6 @@ export default {
             }
         },
         onTimelineZoom (event) {
-            console.log('[DEBUG] onTimelineZoom: fired')
             this.timelineStart = event.startJulian
             this.timelineStop = event.endJulian
 
@@ -1558,12 +1534,8 @@ export default {
             this.viewer.scene.requestRender()
         },
         timeRange (range) {
-            console.log('[DEBUG] timeRange watcher: fired, syncingTimeline=', syncingTimeline)
             // Skip if this change originated from onTimelineZoom to prevent infinite loop
-            if (syncingTimeline) {
-                console.log('[DEBUG] timeRange watcher: skipping (syncing)')
-                return
-            }
+            if (syncingTimeline) return
             try {
                 if (range[1] > range[0]) {
                     const cesiumStart = this.msToCesiumTime(range[0]).secondsOfDay
@@ -1572,7 +1544,6 @@ export default {
                     const plotlyEnd = this.viewer.timeline._endJulian.secondsOfDay
                     // If range has changed more than 1 second
                     if (Math.abs(cesiumStart - plotlyStart) > 1 || Math.abs(cesiumEnd - plotlyEnd) > 1) {
-                        console.log('[DEBUG] timeRange watcher: calling zoomTo')
                         this.viewer.timeline.zoomTo(this.msToCesiumTime(range[0]), this.msToCesiumTime(range[1]))
                     }
                 }
