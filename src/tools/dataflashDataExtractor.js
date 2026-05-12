@@ -181,20 +181,25 @@ export class DataflashDataExtractor {
         const wps = []
         if ('CMD' in messages) {
             const cmdMsgs = messages.CMD
-            for (const i in cmdMsgs.time_boot_ms) {
-                if (cmdMsgs.Lat[i] !== 0) {
-                    let lat = cmdMsgs.Lat[i]
-                    let lon = cmdMsgs.Lng[[i]]
-                    const tot = cmdMsgs.CTot[i]
-                    const id = cmdMsgs.CId[i]
-                    const num = cmdMsgs.CNum[i]
-                    const frame = cmdMsgs.Frame[i]
-                    if (Math.abs(lat) > 180) {
-                        lat = lat / 10e6
-                        lon = lon / 10e6
+            try {
+                for (const i in cmdMsgs.time_boot_ms) {
+                    if (cmdMsgs.Lat?.[i] !== 0) {
+                        let lat = cmdMsgs.Lat?.[i]
+                        let lon = cmdMsgs.Lng?.[i]
+                        if (lat === undefined || lon === undefined) continue
+                        const tot = cmdMsgs.CTot?.[i]
+                        const id = cmdMsgs.CId?.[i]
+                        const num = cmdMsgs.CNum?.[i]
+                        const frame = cmdMsgs.Frame?.[i]
+                        if (Math.abs(lat) > 180) {
+                            lat = lat / 10e6
+                            lon = lon / 10e6
+                        }
+                        wps.push([lon, lat, cmdMsgs.Alt?.[i], tot, id, num, frame])
                     }
-                    wps.push([lon, lat, cmdMsgs.Alt[i], tot, id, num, frame])
                 }
+            } catch (e) {
+                console.warn('extractMission failed:', e)
             }
         }
         return wps
